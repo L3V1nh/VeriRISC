@@ -21,31 +21,12 @@ interface mem_if(input clk);
 
   modport dut (
   input read, write, addr, data_in,
-  output data_out, 
-  import write_mem, read_mem
+  output data_out
   );
   modport tb (
   input data_out,
   output read, write, addr, data_in
   );
-
-  task  write_mem (input logic [4:0] address, input logic [7:0] data, input bit debug = 0);
-    @ (negedge clk);
-    read <= '0;
-    write <= '1;
-    addr <= address;
-    data_in <= data;
-    if(debug) $display("Address: %h, Write Data:%h", address, data);
-  endtask
-
-  task  read_mem(input logic [4:0] address, output logic [7:0] read_data, input bit debug = 0);
-    @ (negedge clk);
-    write <= '0;
-    read <= '1;
-    addr <= address;
-    #6 read_data = data_out;
-    if(debug) $display("Address: %h, Read Data:%h", address, read_data);
-  endtask
 
 endinterface //mem_if
 

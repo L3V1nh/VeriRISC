@@ -35,12 +35,12 @@ bit ok;
 
 
 class random_test;
-  // randc guarantees each address is generated once before repeating.
+  virtual mem_if vif;
   randc bit [4:0] addr;
   rand  bit [7:0] data;
-  function new(bit [4:0] init_addr, bit [7:0] init_data);
-        this.addr = init_addr;
-        this.data = init_data;
+  logic [7:0] read_data;
+  function new(virtual mem_if vif);
+    this.vif=vif;
   endfunction
 
   constraint c1 {
@@ -48,38 +48,34 @@ class random_test;
         [8'h41:8'h5A] :/ 80,  
         [8'h61:8'h7a] :/ 20  
     };
-
-  virtual interface mem_if vif;
-  
-  task  write_mem (input logic [4:0] address, input logic [7:0] data, input bit debug = 0);
-    @ (negedge clk);
-    read <= '0;
-    write <= '1;
-    addr <= address;
-    data_in <= data;
-    if(debug) $display("Address: %h, Write Data:%h", address, data);
+  }
+  task write_mem (input bit debug = 0);
+    @(negedge vif.clk);
+    vif.read    <= '0;
+    vif.write   <= '1;
+    vif.addr    <= addr;
+    vif.data_in <= data;
+    if(debug) $display("[WRITE] Address: %h, Data: %h", addr, data);
   endtask
 
-  task  read_mem(input logic [4:0] address, output logic [7:0] read_data, input bit debug = 0);
-    @ (negedge clk);
-    write <= '0;
-    read <= '1;
-    addr <= address;
-    #6 read_data = data_out;
-    if(debug) $display("Address: %h, Read Data:%h", address, read_data);
+  task read_mem(input bit debug = 0);
+    @(negedge vif.clk);
+    vif.write   <= '0;
+    vif.read    <= '1;
+    vif.addr    <= addr; 
+    #6; 
+    read_data = vif.data_out;
+    if(debug) $display("[READ] Address: %h, Data: %h", addr, read_data);
   endtask
-}
 endclass //random_test
-
-
-
 initial
   begin: memtest
+  
   random_test rd;
   int error_status;
-  rd = new(5'h00, 8'h00);
- 
-  $monitor("[UNDER THE HOOD] Time=%0t | rdata=%c", $time, rdata);
+  rd = new(intf);
+  $dumpfile("mem.vcd");
+  $dumpvars(0, top);
     $display("Random Test");
     
     error_status = 0;
@@ -87,22 +83,22 @@ initial
     for (int i = 0; i< 32; i++) begin
        ok = rd.randomize();
         if(!ok) $error("Randomization Failed!");
-        intf.write_mem(rd.addr, rd.data);
+        rd.write_mem(.debug(1));
        memory_mirror[i] = rd.data;
        address_mirror[i] = rd.addr;
     end
        
    
        
-    for (int i = 0; i<32; i++)
-      begin
-       // Read every address location
-        intf.read_mem(address_mirror[i], rdata);
-        if(rdata !== memory_mirror[i]) begin
-          error_status++;
-          $display("address=%0d data=%h should be %h", address_mirror[i], rdata, memory_mirror[i]);
-        end
+    for (int i = 0; i < 32; i++) begin
+      rd.addr = address_mirror[i]; 
+      
+      rd.read_mem(.debug(1));
+      if(rd.read_data !== memory_mirror[i]) begin
+        error_status++;
+        $display("ERROR: address=%0d data=%h should be %h", address_mirror[i], rd.read_data, memory_mirror[i]);
       end
+    end
 
    // print results of test
     printstatus(error_status);
