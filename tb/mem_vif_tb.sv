@@ -36,11 +36,16 @@ bit ok;
 
 class random_test;
   virtual mem_if vif;
-  randc bit [4:0] addr;
+  randc ;
   rand  bit [7:0] data;
   logic [7:0] read_data;
-  function new(virtual mem_if vif);
-    this.vif=vif;
+  function new(bit [4:0] addr = 0, bit [7:0] data = 0);
+    this.addr = addr;
+    this.data = data;
+  endfunction
+
+  function void configure(virtual mem_if vif)
+    this.vif = vif;
   endfunction
 
   constraint c1 {
@@ -68,12 +73,16 @@ class random_test;
     if(debug) $display("[READ] Address: %h, Data: %h", addr, read_data);
   endtask
 endclass //random_test
+
+
+
 initial
   begin: memtest
   
   random_test rd;
   int error_status;
-  rd = new(intf);
+  rd = new();
+  rd.configure(intf);
   $dumpfile("mem.vcd");
   $dumpvars(0, top);
     $display("Random Test");
